@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel Pro V12 - Fórmulas y Rangos Reales</title>
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --excel-green: #107C41;
+            --excel-hover: #0b5c2f;
+            --gray-border: #d4d4d4;
+            --selection-bg: rgba(16, 124, 65, 0.1);
+            --header-bg: #f8f9fa;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0; height: 100vh; display: flex; flex-direction: column;
+            overflow: hidden; background: #fff;
+        }
+
+        /* --- TOP BAR --- */
+        .top-bar {
+            background: var(--excel-green); height: 36px; display: flex;
+            align-items: center; padding: 0 15px; color: white;
+            justify-content: space-between; font-size: 13px;
+        }
+        .quick-actions button {
+            background: none; border: none; color: white; font-size: 16px;
+            cursor: pointer; margin-right: 15px; opacity: 0.9;
+        }
+        .quick-actions button:hover { opacity: 1; background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+        /* --- RIBBON --- */
+        .ribbon {
+            background: #fff; border-bottom: 1px solid var(--gray-border);
+            height: 90px; display: flex; padding: 5px 10px; gap: 10px;
+        }
+        .ribbon-group {
+            display: flex; gap: 4px; padding-right: 10px; border-right: 1px solid #e0e0e0;
+            align-items: center;
+        }
+        .tool-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: none; border: 1px solid transparent; padding: 5px;
+            min-width: 50px; height: 70px; border-radius: 3px; cursor: pointer;
+            font-size: 11px; color: #444;
+        }
+        .tool-btn:hover { background: #f3f3f3; border-color: #ccc; }
+        .tool-btn.active { background: #e1e1e1; border-color: #aaa; }
+        .tool-icon { font-size: 20px; margin-bottom: 4px; }
+
+        /* --- FORMULA BAR --- */
+        .formula-bar {
+            height: 30px; display: flex; align-items: center;
+            border-bottom: 1px solid var(--gray-border); padding: 0 5px;
+        }
+        .name-box {
+            width: 40px; text-align: center; font-size: 12px; color: #666;
+            border-right: 1px solid var(--gray-border); margin-right: 10px;
+        }
+        #formulaInput {
+            flex: 1; border: none; outline: none; font-size: 13px;
+            padding: 2px 5px; font-family: 'Segoe UI', sans-serif;
+        }
+
+        /* --- WORKSPACE --- */
+        .workspace { display: flex; flex: 1; overflow: hidden; }
+        .grid-wrapper { flex: 1; overflow: auto; position: relative; background: #f0f0f0; }
+        
+        table { 
+            border-collapse: collapse; table-layout: fixed; background: white; 
+            border-right: 1px solid #ccc; border-bottom: 1px solid #ccc;
+        }
+
+        th {
+            background: var(--header-bg); border: 1px solid #c0c0c0;
+            font-weight: normal; font-size: 12px; color: #333; height: 24px;
+            position: sticky; top: 0; z-index: 20; cursor: pointer;
+        }
+        th.row-head { left: 0; z-index: 30; width: 40px; }
+
+        td {
+            border: 1px solid #e0e0e0; width: 100px; height: 24px;
+            font-size: 13px; padding: 0 4px; white-space: nowrap;
+            overflow: hidden; cursor: cell; vertical-align: middle; color: #000;
+        }
+
+        td.selected { background-color: var(--selection-bg); }
+        td.active-cell { outline: 2px solid var(--excel-green); background-color: white !important; z-index: 10; }
+        td.editing { 
+            outline: 2px solid var(--excel-green); 
+            box-shadow: 0 0 8px rgba(16, 124, 65, 0.2); 
+            z-index: 100; cursor: text; background: white; 
+        }
+        /* Efecto visual al seleccionar rango en fórmula */
+        td.formula-select { 
+            border: 1px dashed #217346 !important; 
+            background-color: rgba(33, 115, 70, 0.1) !important;
+        }
+
+        /* --- TASK PANE --- */
+        .task-pane {
+            width: 320px; border-left: 1px solid var(--gray-border);
+            background: #f9f9f9; display: flex; flex-direction: column; z-index: 40;
+        }
+        .task-header {
+            padding: 15px; background: white; border-bottom: 1px solid #ddd;
+        }
+        .progress-container {
+            height: 6px; background: #eee; border-radius: 3px; margin-top: 10px; overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%; background: var(--excel-green); width: 0%; transition: width 0.3s;
+        }
+        .task-content { padding: 20px; overflow-y: auto; flex: 1; }
+        
+        .instruction-card {
+            background: white; padding: 15px; border-radius: 5px;
+            border: 1px solid #ddd; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .step-item { display: flex; gap: 10px; margin-bottom: 12px; font-size: 13px; line-height: 1.4; }
+        .step-badge { 
+            background: var(--excel-green); color: white; width: 22px; height: 22px; 
+            border-radius: 50%; display: flex; align-items: center; justify-content: center; 
+            font-size: 11px; flex-shrink: 0; font-weight: bold;
+        }
+        
+        .btn-action {
+            width: 100%; padding: 12px; background: var(--excel-green); color: white;
+            border: none; border-radius: 4px; cursor: pointer; font-weight: 600; margin-top: 10px;
+        }
+        .btn-action:hover { background: var(--excel-hover); }
+        
+        .feedback-msg { margin-top: 10px; font-size: 13px; font-weight: bold; min-height: 20px; }
+        .hidden { display: none; }
+
+        /* Context Menu */
+        #ctxMenu {
+            display: none; position: absolute; background: white;
+            border: 1px solid #ccc; box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+            z-index: 1000; width: 160px;
+        }
+        .ctx-item { padding: 8px 15px; font-size: 13px; cursor: pointer; display: flex; justify-content: space-between; }
+        .ctx-item:hover { background: #f0f0f0; }
+        .shortcut { color: #999; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="quick-actions">
+            <button onclick="undo()" title="Deshacer (Ctrl+Z)">↩</button>
+            <button onclick="redo()" title="Rehacer (Ctrl+Y)">↪</button>
+        </div>
+        <span>Evaluación Excel - Fórmulas Avanzadas (0/10)</span>
+        <span>👤 Alumno</span>
+    </div>
+
+    <div class="ribbon">
+        <div class="ribbon-group">
+            <button class="tool-btn" onclick="copy()"><span class="tool-icon">📋</span>Copiar</button>
+            <button class="tool-btn" onclick="cut()"><span class="tool-icon">✂️</span>Cortar</button>
+            <button class="tool-btn" onclick="paste()"><span class="tool-icon">📄</span>Pegar</button>
+        </div>
+        <div class="ribbon-group">
+            <button class="tool-btn" onclick="toggleFormat('bold')"><span class="tool-icon" style="font-weight:bold">N</span>Negrita</button>
+            <button class="tool-btn" onclick="toggleFormat('italic')"><span class="tool-icon" style="font-style:italic">K</span>Cursiva</button>
+        </div>
+        <div class="ribbon-group">
+            <button class="tool-btn" onclick="deleteContent()"><span class="tool-icon">🗑️</span>Borrar</button>
+        </div>
+    </div>
+
+    <div class="formula-bar">
+        <div class="name-box" id="nameBox">A1</div>
+        <span style="color:#999; margin-right:10px; font-weight:bold; font-style:italic;">fx</span>
+        <input type="text" id="formulaInput" spellcheck="false">
+    </div>
+
+    <div class="workspace">
+        <div class="grid-wrapper">
+            <table id="grid">
+                <thead id="gridHead"></thead>
+                <tbody id="gridBody"></tbody>
+            </table>
+        </div>
+
+        <div class="task-pane">
+            <div class="task-header">
+                <h3>📋 Examen Práctico</h3>
+                <div style="font-size:12px; color:#666;">Progreso: <span id="progressText">0%</span></div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+            </div>
+
+            <div class="task-content">
+                
+                <div id="level0">
+                    <p><b>Actualización V12:</b></p>
+                    <p style="font-size:13px; color:#555;">Motor de fórmulas mejorado.</p>
+                    <ul style="font-size:13px; color:#555;">
+                        <li>Soporte para rangos: <b>=SUMA(A1:B5)</b></li>
+                        <li>Selección múltiple: Escribe <b>=SUMA(</b> y arrastra el mouse sobre varias celdas para seleccionarlas.</li>
+                    </ul>
+                    <button class="btn-action" onclick="loadLevel(1)">Comenzar Examen</button>
+                </div>
+
+                <div id="level1" class="hidden">
+                    <h4>Tarea 1: Estructura de Datos</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>Crea una tabla de inventario. En la fila 1, escribe los encabezados: "ITEM" (A1) y "COSTO" (B1).</span></div>
+                        <div class="step-item"><div class="step-badge">2</div><span>Ingresa los datos: Escribe "Teclado" en <b>A2</b> y "50" en <b>B2</b>. Luego escribe "Monitor" en <b>A3</b> y "300" en <b>B3</b>.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(1)">Validar Tarea</button>
+                    <div id="msg1" class="feedback-msg"></div>
+                </div>
+
+                <div id="level2" class="hidden">
+                    <h4>Tarea 2: Suma con Rango (Arrastrar)</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>En la celda <b>B4</b>, escribe <b>=SUMA(</b></span></div>
+                        <div class="step-item"><div class="step-badge">2</div><span>Haz clic en <b>B2</b> y arrastra hasta <b>B3</b> (sin soltar el clic) para seleccionar el rango.</span></div>
+                        <div class="step-item"><div class="step-badge">3</div><span>Sueltá el clic, cierra paréntesis <b>)</b> y presiona Enter.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(2)">Validar Tarea</button>
+                    <div id="msg2" class="feedback-msg"></div>
+                </div>
+
+                <div id="level3" class="hidden">
+                    <h4>Tarea 3: Extensión de Datos</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>Agrega una columna de "CANTIDAD" en <b>C1</b>.</span></div>
+                        <div class="step-item"><div class="step-badge">2</div><span>En la columna C, ingresa "10" para el Teclado y "5" para el Monitor.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(3)">Validar Tarea</button>
+                    <div id="msg3" class="feedback-msg"></div>
+                </div>
+
+                <div id="level4" class="hidden">
+                    <h4>Tarea 4: Multiplicación</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>En <b>D1</b> agrega el encabezado "TOTAL".</span></div>
+                        <div class="step-item"><div class="step-badge">2</div><span>En la celda <b>D2</b>, calcula el valor total (Costo * Cantidad) usando selección con el mouse.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(4)">Validar Tarea</button>
+                    <div id="msg4" class="feedback-msg"></div>
+                </div>
+
+                <div id="level5" class="hidden">
+                    <h4>Tarea 5: Eficiencia</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>Copia la fórmula de D2 y pégala en <b>D3</b>.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(5)">Validar Tarea</button>
+                    <div id="msg5" class="feedback-msg"></div>
+                </div>
+
+                <div id="level6" class="hidden">
+                    <h4>Tarea 6: Formato</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>Aplica formato de <b>Negrita</b> y <b>Cursiva</b> a los encabezados (A1:D1).</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(6)">Validar Tarea</button>
+                    <div id="msg6" class="feedback-msg"></div>
+                </div>
+
+                <div id="level7" class="hidden">
+                    <h4>Tarea 7: Corrección</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>Borra el contenido de B3.</span></div>
+                        <div class="step-item"><div class="step-badge">2</div><span>Usa <b>Ctrl + Z</b> para deshacer el borrado.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(7)">Validar Tarea</button>
+                    <div id="msg7" class="feedback-msg"></div>
+                </div>
+
+                <div id="level8" class="hidden">
+                    <h4>Tarea 8: Etiquetado</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>En <b>A6</b>, escribe "GRAN TOTAL" (Mayúsculas).</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(8)">Validar Tarea</button>
+                    <div id="msg8" class="feedback-msg"></div>
+                </div>
+
+                <div id="level9" class="hidden">
+                    <h4>Tarea 9: Gran Total (Suma Múltiple)</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>En <b>D6</b>, usa la función SUMA seleccionando el rango <b>D2:D3</b> con el mouse.</span></div>
+                        <div class="step-item"><div class="step-badge">2</div><span>Verifica que la fórmula sea <b>=SUMA(D2:D3)</b>.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(9)">Validar Tarea</button>
+                    <div id="msg9" class="feedback-msg"></div>
+                </div>
+
+                <div id="level10" class="hidden">
+                    <h4>Tarea 10: Finalización</h4>
+                    <div class="instruction-card">
+                        <div class="step-item"><div class="step-badge">1</div><span>Verifica que el total final sea <b>2000</b>.</span></div>
+                    </div>
+                    <button class="btn-action" onclick="checkLevel(10)">Finalizar Examen</button>
+                    <div id="msg10" class="feedback-msg"></div>
+                </div>
+
+                <div id="finalScreen" class="hidden">
+                    <h3 style="color:var(--excel-green)">¡Examen Aprobado!</h3>
+                    <p>Sistema validado correctamente.</p>
+                    <button class="btn-action" onclick="location.reload()">Reiniciar</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="ctxMenu">
+        <div class="ctx-item" onclick="copy()"><span>Copiar</span><span class="shortcut">Ctrl+C</span></div>
+        <div class="ctx-item" onclick="cut()"><span>Cortar</span><span class="shortcut">Ctrl+X</span></div>
+        <div class="ctx-item" onclick="paste()"><span>Pegar</span><span class="shortcut">Ctrl+V</span></div>
+        <div style="border-top:1px solid #eee;"></div>
+        <div class="ctx-item" onclick="deleteContent()"><span>Borrar contenido</span><span class="shortcut">Del</span></div>
+    </div>
+
+    <script>
+        const ROWS = 20;
+        const COLS = 8;
+        const COL_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+        let state = {
+            activeCell: null,
+            selection: [],
+            isEditing: false,
+            isDragging: false,
+            clipboard: null,
+            undoStack: [],
+            redoStack: [],
+            
+            // Formula Drag State
+            formulaMode: false, // true si estamos seleccionando celdas PARA una fórmula
+            formulaStartText: "", // Texto del input antes de empezar a arrastrar
+            dragStartCell: null
+        };
+
+        window.onload = () => {
+            initGrid();
+            setupGlobalEvents();
+            saveState();
+        };
+
+        function initGrid() {
+            const thead = document.getElementById('gridHead');
+            const tbody = document.getElementById('gridBody');
+            let trH = document.createElement('tr');
+            trH.appendChild(document.createElement('th'));
+
+            for(let c=0; c<COLS; c++) {
+                let th = document.createElement('th');
+                th.innerText = COL_LABELS[c];
+                th.onclick = () => selectCol(c);
+                trH.appendChild(th);
+            }
+            thead.appendChild(trH);
+
+            for(let r=0; r<ROWS; r++) {
+                let tr = document.createElement('tr');
+                let thR = document.createElement('th');
+                thR.innerText = r+1;
+                thR.className = 'row-head';
+                thR.onclick = () => selectRow(r);
+                tr.appendChild(thR);
+
+                for(let c=0; c<COLS; c++) {
+                    let td = document.createElement('td');
+                    td.dataset.r = r; td.dataset.c = c;
+                    td.dataset.id = `${COL_LABELS[c]}${r+1}`;
+                    td.onmousedown = (e) => handleMouseDown(e, td);
+                    td.onmouseover = (e) => handleMouseOver(e, td);
+                    td.onmouseup   = () => { state.isDragging = false; state.formulaMode = false; };
+                    td.ondblclick  = () => startEditing(td, false); 
+                    td.oncontextmenu = (e) => showCtxMenu(e, td);
+                    tr.appendChild(td);
+                }
+                tbody.appendChild(tr);
+            }
+            selectCell(getCell(0,0));
+        }
+
+        function setupGlobalEvents() {
+            document.addEventListener('keydown', (e) => {
+                if (state.isEditing) {
+                    if (e.key === 'Enter') { e.preventDefault(); commitEdit(1, 0); }
+                    else if (e.key === 'Escape') { cancelEdit(); }
+                    return;
+                }
+                if (!state.activeCell) return;
+
+                if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+                if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+                if (e.ctrlKey && e.key === 'c') { e.preventDefault(); copy(); return; }
+                if (e.ctrlKey && e.key === 'v') { e.preventDefault(); paste(); return; }
+                if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteContent(); return; }
+                
+                let r = parseInt(state.activeCell.dataset.r);
+                let c = parseInt(state.activeCell.dataset.c);
+                
+                if (e.key === 'ArrowUp')    { e.preventDefault(); moveSelect(r-1, c); return; }
+                if (e.key === 'ArrowDown')  { e.preventDefault(); moveSelect(r+1, c); return; }
+                if (e.key === 'ArrowLeft')  { e.preventDefault(); moveSelect(r, c-1); return; }
+                if (e.key === 'ArrowRight') { e.preventDefault(); moveSelect(r, c+1); return; }
+                if (e.key === 'Enter')      { e.preventDefault(); moveSelect(r+1, c); return; }
+
+                if (e.key.length === 1 && !e.ctrlKey && !e.altKey) {
+                    startEditing(state.activeCell, true);
+                    state.activeCell.innerText = e.key;
+                    placeCaretAtEnd(state.activeCell);
+                    e.preventDefault();
+                }
+            });
+            
+            // Global Mouse Up to stop drags
+            document.addEventListener('mouseup', () => {
+                state.isDragging = false;
+                state.formulaMode = false;
+            });
+        }
+
+        // --- LOGICA MOUSE MEJORADA (FORMULA DRAG) ---
+        function handleMouseDown(e, td) {
+            if (e.button===2) return;
+            
+            // 1. SI ESTAMOS EDITANDO (Formula Mode)
+            if (state.isEditing) {
+                // Ver si empieza con '=' para activar modo rango
+                let content = state.activeCell.innerText;
+                if (content.trim().startsWith('=')) {
+                    e.preventDefault(); 
+                    e.stopPropagation();
+                    
+                    state.isDragging = true;
+                    state.formulaMode = true;
+                    state.dragStartCell = td;
+                    
+                    // Guardar texto actual antes de meter el rango
+                    // Simple hack: Asumimos que estamos añadiendo al final.
+                    // Para producción completa necesitaríamos caret position.
+                    // Aquí simulamos: insertamos ID inicial.
+                    
+                    insertRefIntoFormula(td.dataset.id); 
+                    // Guardamos el texto base (ej: "=SUMA(") para poder reconstruirlo al arrastrar
+                    // Pero ojo, ya insertamos "A1".
+                    // Mejor estrategia: guardar el texto PREVIO a la insercion de este nuevo rango.
+                    // Simplificación: state.formulaBase = texto actual menos el ID que acabamos de meter.
+                    let current = state.activeCell.innerText;
+                    state.formulaBase = current.substring(0, current.length - td.dataset.id.length);
+                    
+                    return;
+                }
+                commitEdit(0,0); 
+            }
+
+            // 2. SELECCIÓN NORMAL
+            state.isDragging = true;
+            if (!e.ctrlKey) clearSelection();
+            selectCell(td);
+        }
+
+        function handleMouseOver(e, td) { 
+            if (state.isDragging) {
+                // A. MODO FÓRMULA (Arrastrar para crear rango A1:B2)
+                if (state.formulaMode && state.isEditing) {
+                    let startID = state.dragStartCell.dataset.id;
+                    let currentID = td.dataset.id;
+                    
+                    let rangeText = startID;
+                    if (startID !== currentID) {
+                        rangeText = startID + ":" + currentID;
+                    }
+                    
+                    // Visual Feedback en celdas (opcional, omitido para simpleza)
+                    
+                    // Actualizar texto
+                    state.activeCell.innerText = state.formulaBase + rangeText;
+                    placeCaretAtEnd(state.activeCell);
+                } 
+                // B. SELECCIÓN NORMAL
+                else {
+                    selectRange(state.activeCell, td);
+                }
+            }
+        }
+
+        function insertRefIntoFormula(refText) {
+            // Inserta texto donde esté el cursor o al final
+            const sel = window.getSelection();
+            if (sel.rangeCount) {
+                const range = sel.getRangeAt(0);
+                range.deleteContents();
+                const textNode = document.createTextNode(refText);
+                range.insertNode(textNode);
+                range.setStartAfter(textNode);
+                range.setEndAfter(textNode);
+                sel.removeAllRanges();
+                sel.addRange(range);
+            } else {
+                state.activeCell.innerText += refText;
+                placeCaretAtEnd(state.activeCell);
+            }
+        }
+
+        // --- STANDARD SELECTION ---
+        function selectCell(td) {
+            if (!td) return;
+            if (!state.selection.includes(td)) { state.selection.push(td); td.classList.add('selected'); }
+            if (state.activeCell) state.activeCell.classList.remove('active-cell');
+            state.activeCell = td;
+            state.activeCell.classList.add('active-cell');
+            updateUI();
+        }
+
+        function selectRange(fromTd, toTd) {
+            clearSelection();
+            let r1=parseInt(fromTd.dataset.r), c1=parseInt(fromTd.dataset.c);
+            let r2=parseInt(toTd.dataset.r), c2=parseInt(toTd.dataset.c);
+            for(let i=Math.min(r1,r2); i<=Math.max(r1,r2); i++) {
+                for(let j=Math.min(c1,c2); j<=Math.max(c1,c2); j++) {
+                    let cell = getCell(i,j);
+                    state.selection.push(cell);
+                    cell.classList.add('selected');
+                }
+            }
+            state.activeCell.classList.add('active-cell');
+        }
+
+        function clearSelection() { state.selection.forEach(td => td.classList.remove('selected')); state.selection = []; }
+        function moveSelect(r, c) { let cell = getCell(r, c); if (cell) { clearSelection(); selectCell(cell); } }
+
+        // --- EDITING ---
+        function startEditing(td, clear) {
+            if (state.isEditing) return;
+            state.isEditing = true;
+            td.classList.add('editing');
+            td.contentEditable = true;
+            td.focus();
+            if(clear) td.innerText = ""; else placeCaretAtEnd(td);
+        }
+
+        function commitEdit(mr, mc) {
+            let td = state.activeCell;
+            let val = td.innerText;
+            if (val.startsWith('=')) { td.dataset.formula = val; td.innerText = evaluateFormula(val); } 
+            else { delete td.dataset.formula; }
+            td.contentEditable = false;
+            td.classList.remove('editing');
+            state.isEditing = false;
+            saveState();
+            if (mr||mc) moveSelect(parseInt(td.dataset.r)+mr, parseInt(td.dataset.c)+mc);
+            updateUI();
+        }
+
+        function cancelEdit() { undo(); state.isEditing = false; }
+
+        // --- FORMULA ENGINE (REGEX MEJORADO PARA RANGOS) ---
+        function evaluateFormula(input) {
+            try {
+                let exp = input.substring(1).toUpperCase();
+                
+                // Detectar rangos tipo A1:B2 y convertirlos en arrays o sumas
+                // Regex captura (Letra)(Num):(Letra)(Num)
+                // Reemplazamos "A1:B2" por "getRangeSum('A',1,'B',2)"
+                exp = exp.replace(/([A-Z])(\d+):([A-Z])(\d+)/g, (match, c1, r1, c2, r2) => {
+                    return `getRangeSum('${c1}',${r1},'${c2}',${r2})`;
+                });
+
+                // Referencias simples
+                exp = exp.replace(/([A-Z])(\d+)/g, (m, c, r) => {
+                    let val = getCell(parseInt(r)-1, COL_LABELS.indexOf(c)).innerText;
+                    return parseFloat(val)||0;
+                });
+
+                exp = exp.replace(/SUMA/g, 'sum');
+                
+                // Para que eval funcione con nuestra función helper, debemos definirla global
+                return eval(exp);
+            } catch(e) { return "#ERROR"; }
+        }
+        
+        window.sum = (...args) => args.reduce((a,b)=>parseFloat(a)+parseFloat(b),0);
+        
+        window.getRangeSum = (c1, r1, c2, r2) => {
+            let col1 = COL_LABELS.indexOf(c1);
+            let col2 = COL_LABELS.indexOf(c2);
+            let row1 = parseInt(r1)-1;
+            let row2 = parseInt(r2)-1;
+            
+            let total = 0;
+            for(let r=Math.min(row1,row2); r<=Math.max(row1,row2); r++) {
+                for(let c=Math.min(col1,col2); c<=Math.max(col1,col2); c++) {
+                    let v = getCell(r,c).innerText;
+                    total += (parseFloat(v) || 0);
+                }
+            }
+            return total;
+        };
+
+        // --- HISTORIAL ---
+        function saveState() {
+            let snap = [];
+            document.querySelectorAll('td').forEach(td => {
+                if(td.innerText || td.style.cssText) {
+                    snap.push({ id: td.dataset.id, html: td.innerHTML, style: td.style.cssText, formula: td.dataset.formula });
+                }
+            });
+            state.undoStack.push(snap);
+            if(state.undoStack.length>50) state.undoStack.shift();
+            state.redoStack = [];
+        }
+
+        function undo() {
+            if(state.undoStack.length > 1) {
+                let curr = state.undoStack.pop();
+                state.redoStack.push(curr);
+                restore(state.undoStack[state.undoStack.length-1]);
+            }
+        }
+        
+        function redo() {
+            if(state.redoStack.length > 0) {
+                let next = state.redoStack.pop();
+                state.undoStack.push(next);
+                restore(next);
+            }
+        }
+
+        function restore(data) {
+            document.querySelectorAll('td').forEach(td => { td.innerText = ""; td.style.cssText = ""; delete td.dataset.formula; });
+            data.forEach(item => {
+                let td = document.querySelector(`td[data-id="${item.id}"]`);
+                if(td) { td.innerHTML = item.html; td.style.cssText = item.style; if(item.formula) td.dataset.formula = item.formula; }
+            });
+        }
+
+        // --- UTILS ---
+        function copy() {
+            if(!state.selection.length) return;
+            let txt = state.selection[0].innerText;
+            state.selection.forEach(td=>{ td.style.outline="2px dashed green"; setTimeout(()=>td.style.outline="",1000); });
+            state.clipboard = txt;
+            navigator.clipboard.writeText(txt);
+        }
+        function paste() { navigator.clipboard.readText().then(t => { if(state.activeCell) { state.activeCell.innerText = t; saveState(); } }); }
+        function cut() { copy(); deleteContent(); }
+        function deleteContent() { state.selection.forEach(td=>{ td.innerText=""; delete td.dataset.formula; }); saveState(); }
+        function toggleFormat(fmt) {
+            state.selection.forEach(td => {
+                if(fmt==='bold') td.style.fontWeight = td.style.fontWeight==='bold'?'':'bold';
+                if(fmt==='italic') td.style.fontStyle = td.style.fontStyle==='italic'?'':'italic';
+            });
+            saveState();
+        }
+
+        function getCell(r,c) { return document.querySelector(`td[data-r="${r}"][data-c="${c}"]`); }
+        function updateUI() {
+            let inp = document.getElementById('formulaInput');
+            if(state.activeCell) {
+                document.getElementById('nameBox').innerText = state.activeCell.dataset.id;
+                inp.value = state.activeCell.dataset.formula || state.activeCell.innerText;
+                inp.oninput = () => state.activeCell.innerText = inp.value;
+            }
+        }
+        function placeCaretAtEnd(el) {
+            el.focus();
+            let r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+            let s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        }
+        function showCtxMenu(e, td) {
+            e.preventDefault();
+            if(!state.selection.includes(td)) selectCell(td);
+            let m = document.getElementById('ctxMenu');
+            m.style.left=e.pageX+'px'; m.style.top=e.pageY+'px'; m.style.display='block';
+        }
+        document.onclick = (e) => { if(!e.target.closest('#ctxMenu')) document.getElementById('ctxMenu').style.display='none'; };
+
+        // --- EVALUACION ---
+        function loadLevel(n) {
+            document.querySelectorAll('.task-content > div').forEach(d => d.classList.add('hidden'));
+            let el = document.getElementById('level'+n);
+            if(el) el.classList.remove('hidden');
+            else document.getElementById('finalScreen').classList.remove('hidden');
+            let pct = Math.min(100, Math.round(((n-1)/10)*100));
+            document.getElementById('progressBar').style.width = pct+'%';
+            document.getElementById('progressText').innerText = pct+'%';
+        }
+
+        function pass(n, msg) {
+            let div = document.getElementById('msg'+n);
+            div.innerText = "✅ " + msg; div.style.color = "green";
+            setTimeout(() => loadLevel(n+1), 1500);
+        }
+        function fail(n, msg) {
+            let div = document.getElementById('msg'+n);
+            div.innerText = "❌ " + msg; div.style.color = "red";
+        }
+        function val(id) { let c=document.querySelector(`td[data-id="${id}"]`); return c?c.innerText:''; }
+        function isBold(id) { let c=document.querySelector(`td[data-id="${id}"]`); return c?c.style.fontWeight==='bold':false; }
+
+        function checkLevel(n) {
+            if(n===1) {
+                if(val('A1').toUpperCase()==='ITEM' && val('B1').toUpperCase()==='COSTO' && val('A2')==='Teclado' && val('B2')==='50') pass(1, "Datos correctos.");
+                else fail(1, "Revisa A1, B1, A2, B2.");
+            }
+            if(n===2) {
+                if(val('B4')==='350') pass(2, "Suma correcta.");
+                else fail(2, "La suma debe ser 350.");
+            }
+            if(n===3) {
+                if(val('C1').toUpperCase()==='CANTIDAD' && val('C2')==='10' && val('C3')==='5') pass(3, "Cantidades ingresadas.");
+                else fail(3, "Revisa columna C.");
+            }
+            if(n===4) {
+                if(val('D1').toUpperCase()==='TOTAL' && val('D2')==='500') pass(4, "Cálculo correcto.");
+                else fail(4, "D2 debe ser 500.");
+            }
+            if(n===5) {
+                if(val('D3')==='1500') pass(5, "Fórmula copiada.");
+                else fail(5, "D3 debe ser 1500.");
+            }
+            if(n===6) {
+                if(isBold('A1') && document.querySelector('td[data-id="A1"]').style.fontStyle==='italic') pass(6, "Estilo aplicado.");
+                else fail(6, "Falta negrita y cursiva.");
+            }
+            if(n===7) {
+                if(val('B3')==='300') pass(7, "Error corregido.");
+                else fail(7, "Recupera el valor 300.");
+            }
+            if(n===8) {
+                if(val('A6')==='GRAN TOTAL') pass(8, "Etiqueta correcta.");
+                else fail(8, "Escribe 'GRAN TOTAL' en A6.");
+            }
+            if(n===9) {
+                if(val('D6')==='2000') pass(9, "Total final correcto.");
+                else fail(9, "La suma total debe ser 2000.");
+            }
+            if(n===10) {
+                pass(10, "¡Felicidades!");
+            }
+        }
+    </script>
+</body>
+</html>
